@@ -22,7 +22,7 @@
     }
 
     .hud-card {
-      background: rgba(5, 13, 28, 0.72);
+      background: rgba(5, 13, 28, 0.75);
       backdrop-filter: blur(8px);
       border: 1px solid rgba(56, 232, 255, 0.28);
       border-radius: 14px;
@@ -40,7 +40,7 @@
       padding: 0 12px;
       border-radius: 12px;
       border: 1px solid rgba(56, 232, 255, 0.35);
-      background: rgba(5, 13, 28, 0.8);
+      background: rgba(5, 13, 28, 0.82);
       color: #fff;
       font-size: 13px;
       font-weight: 800;
@@ -112,11 +112,13 @@
   // 1) READ EQUIPPED RIDER, HAT, BOARD, ENGINE & SUIT
   // ======================================================
   const STORAGE_KEY = 'plexo_drift_profile_v2';
+  const MUTE_KEY = 'plexo_drift_muted';
+
   let profile = {
     plx: 60,
-    equipped: { characters: 'mikey', hats: 'hat_none', boards: 'board_classic', engines: 'eng_none', suits: 'suit_wind' },
-    hatTransform: { x: 0, y: -10, scale: 1.0 },
-    computedStats: { effectiveSpeed: 150, ctrl: 45, jump: 42, wind: 20, windLoss: 0 }
+    equipped: { characters: 'mikey', hats: 'hat_none', boards: 'board_classic', engines: 'eng_none', suits: 'suit_none' },
+    hatTransform: { x: 0, y: -12, scale: 1.05 },
+    computedStats: { effectiveSpeed: 150, ctrl: 45, jump: 42, wind: 0, windLoss: 0 }
   };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -124,14 +126,14 @@
   } catch (_) {}
 
   const eq = profile.equipped;
-  const st = profile.computedStats || { effectiveSpeed: 150, ctrl: 45, jump: 42, wind: 20, windLoss: 0 };
-  const hatT = profile.hatTransform || { x: 0, y: -10, scale: 1.0 };
+  const st = profile.computedStats || { effectiveSpeed: 150, ctrl: 45, jump: 42, wind: 0, windLoss: 0 };
+  const hatT = profile.hatTransform || { x: 0, y: -12, scale: 1.05 };
 
   document.getElementById('hud-rider').textContent =
-    `${eq.characters.replace('_', ' ').toUpperCase()} • Max ${st.effectiveSpeed} KM/H • Wind Shield ${st.wind}%`;
+    `${eq.characters.replace('_', ' ').toUpperCase()} • Max ${st.effectiveSpeed} KM/H • Wind ${st.wind}%`;
 
   // ======================================================
-  // 2) SMART LOADER + AUTO BACKGROUND STRIPPER
+  // 2) SMART LOADER + UPGRADED BG STRIPPER (WHITE/GREY/CHECKER)
   // ======================================================
   function stripBg(img) {
     const w = img.naturalWidth, h = img.naturalHeight;
@@ -139,28 +141,55 @@
     c.width = w; c.height = h;
     const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(img, 0, 0);
+
     let dObj;
     try { dObj = g.getImageData(0, 0, w, h); } catch (_) { return img; }
     const d = dObj.data;
-    if (d[3] < 235 || d[(w - 1) * 4 + 3] < 235) return img;
-    const br = d[0], bg = d[1], bb = d[2];
+    if (d[3] < 230 || d[(w - 1) * 4 + 3] < 230) return img;
+
+    const r1 = d[0], g1 = d[1], b1 = d[2];
+    const sat1 = Math.max(r1, g1, b1) - Math.min(r1, g1, b1);
+
+    let isChecker = false, r2 = r1, g2 = g1, b2 = b1;
+    if (sat1 < 18 && r1 > 175) {
+      for (let x = 4; x < w; x += 6) {
+        const p = x * 4;
+        const sat = Math.max(d[p], d[p + 1], d[p + 2]) - Math.min(d[p], d[p + 1], d[p + 2]);
+        const diff = Math.abs(d[p] - r1) + Math.abs(d[p + 1] - g1) + Math.abs(d[p + 2] - b1);
+        if (sat < 18 && d[p] > 165 && diff > 25) {
+          isChecker = true;
+          r2 = d[p]; g2 = d[p + 1]; b2 = d[p + 2];
+          break;
+        }
+      }
+    }
+
     const vis = new Uint8Array(w * h), q = new Int32Array(w * h);
     let hd = 0, tl = 0;
     const push = (i) => { if (!vis[i]) { vis[i] = 1; q[tl++] = i; } };
     for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
     for (let y = 1; y < h - 1; y++) { push(y * w); push(y * w + (w - 1)); }
+
+    const HARD = 54, SOFT = 115;
     while (hd < tl) {
       const idx = q[hd++], p = idx * 4;
-      const dist = Math.abs(d[p] - br) + Math.abs(d[p + 1] - bg) + Math.abs(d[p + 2] - bb);
-      if (dist <= 52) {
+      const rr = d[p], gg = d[p + 1], bb = d[p + 2];
+      let dist = Math.abs(rr - r1) + Math.abs(gg - g1) + Math.abs(bb - b1);
+      if (isChecker) {
+        const d2 = Math.abs(rr - r2) + Math.abs(gg - g2) + Math.abs(bb - b2);
+        if (d2 < dist) dist = d2;
+        const sat = Math.max(rr, gg, bb) - Math.min(rr, gg, bb);
+        if (sat < 16 && rr >= Math.min(r1, r2) - 18 && rr <= Math.max(r1, r2) + 18) dist = 0;
+      }
+      if (dist <= HARD) {
         d[p + 3] = 0;
         const x = idx % w, y = (idx - x) / w;
         if (x > 0) push(idx - 1);
         if (x < w - 1) push(idx + 1);
         if (y > 0) push(idx - w);
         if (y < h - 1) push(idx + w);
-      } else if (dist < 115) {
-        const a = Math.round(((dist - 52) / 63) * 255);
+      } else if (dist < SOFT) {
+        const a = Math.round(((dist - HARD) / (SOFT - HARD)) * 255);
         if (a < d[p + 3]) d[p + 3] = a;
       }
     }
@@ -187,14 +216,8 @@
     return o;
   }
 
-  const riderPaths = (eq.characters === 'mikey' || eq.characters === 'girl')
-    ? [`assets/${eq.characters}`, `assets/shop/${eq.characters}`]
-    : [`assets/shop/${eq.characters}`];
-
-  const hatPaths = eq.hats === 'hat_none' ? [] : [
-    `assets/shop/${eq.hats}`,
-    `assets/shop/${eq.hats.replace('hat_', '')}`
-  ];
+  const riderPaths = [`assets/${eq.characters}`, `assets/shop/${eq.characters}`];
+  const hatPaths = eq.hats === 'hat_none' ? [] : [`assets/${eq.hats}`, `assets/shop/${eq.hats}`];
 
   const A = {
     sky:   loadAsset(['assets/stage1_sky'], false),
@@ -203,43 +226,162 @@
     gate:  loadAsset(['assets/stage1_gate'], true),
     ramp:  loadAsset(['assets/stage1_ramp'], true),
     rider: loadAsset(riderPaths, true),
-    board: loadAsset([`assets/shop/${eq.boards}`], true),
-    eng:   loadAsset(eq.engines === 'eng_none' ? [] : [`assets/shop/${eq.engines}`], true),
+    board: loadAsset([`assets/${eq.boards}`, `assets/shop/${eq.boards}`], true),
+    eng:   loadAsset(eq.engines === 'eng_none' ? [] : [`assets/${eq.engines}`, `assets/shop/${eq.engines}`], true),
     hat:   loadAsset(hatPaths, true)
   };
 
   // ======================================================
-  // 3) SOUND ENGINE
+  // 3) FULL RACE AUDIO (DRIFT BGM + ENGINE + WIND + SFX)
   // ======================================================
   const Snd = {
-    ctx: null, on: true, hum: null, hGain: null,
+    ctx: null,
+    master: null,
+    hum: null,
+    hGain: null,
+    windFilter: null,
+    windGain: null,
+    bgmTimer: null,
+    step: 0,
+    muted: localStorage.getItem(MUTE_KEY) === '1',
+
     init() {
-      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        return;
+      }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.72;
+      this.master.connect(this.ctx.destination);
+
+      // Continuous Hover / Micro-Engine Turbine
       this.hum = this.ctx.createOscillator();
       this.hGain = this.ctx.createGain();
-      this.hum.type = 'triangle';
-      this.hum.frequency.value = 90;
-      this.hGain.gain.value = 0.03;
-      this.hum.connect(this.hGain).connect(this.ctx.destination);
+      this.hum.type = eq.engines === 'eng_none' ? 'triangle' : 'sawtooth';
+      const humFilter = this.ctx.createBiquadFilter();
+      humFilter.type = 'lowpass';
+      humFilter.frequency.value = 380;
+      this.hum.frequency.value = 80;
+      this.hGain.gain.value = 0.025;
+      this.hum.connect(humFilter).connect(this.hGain).connect(this.master);
       this.hum.start();
+
+      // Continuous High-Speed Wind Noise
+      const nLen = this.ctx.sampleRate * 2;
+      const nBuf = this.ctx.createBuffer(1, nLen, this.ctx.sampleRate);
+      const nd = nBuf.getChannelData(0);
+      for (let i = 0; i < nLen; i++) nd[i] = Math.random() * 2 - 1;
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = nBuf;
+      noise.loop = true;
+      this.windFilter = this.ctx.createBiquadFilter();
+      this.windFilter.type = 'bandpass';
+      this.windFilter.frequency.value = 500;
+      this.windFilter.Q.value = 1.2;
+      this.windGain = this.ctx.createGain();
+      this.windGain.gain.value = 0.015;
+      noise.connect(this.windFilter).connect(this.windGain).connect(this.master);
+      noise.start();
+
+      this.startMusic();
     },
-    beep(f1, f2, dur, vol = 0.08) {
-      if (!this.on || !this.ctx) return;
-      const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
-      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+
+    setMuted(m) {
+      this.muted = m;
+      localStorage.setItem(MUTE_KEY, m ? '1' : '0');
+      document.getElementById('btn-snd').textContent = m ? '🔇' : '🔊';
+      if (this.master && this.ctx) {
+        this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.04);
+      }
     },
-    tick(speedRatio) {
+
+    tone(f1, f2, dur, type = 'sine', vol = 0.08, delay = 0) {
+      if (this.muted || !this.ctx || !this.master) return;
+      const t = this.ctx.currentTime + delay;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f1, t);
+      if (f2 && f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(this.master);
+      o.start(t);
+      o.stop(t + dur + 0.03);
+    },
+
+    noiseHit(dur, freq, vol) {
+      if (this.muted || !this.ctx || !this.master) return;
+      const len = Math.floor(this.ctx.sampleRate * dur);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'highpass'; f.frequency.value = freq;
+      const g = this.ctx.createGain(); g.gain.value = vol;
+      src.connect(f).connect(g).connect(this.master);
+      src.start();
+    },
+
+    startMusic() {
+      if (this.bgmTimer) return;
+      // Energetic 16-step anime arcade drift beat (D minor pentatonic)
+      const bass = [73.42, 73.42, 146.83, 73.42, 87.31, 87.31, 174.61, 87.31, 98, 98, 196, 98, 110, 110, 130.81, 98];
+      const lead = [587.33, 0, 698.46, 783.99, 880, 0, 783.99, 698.46, 587.33, 0, 523.25, 587.33, 698.46, 0, 880, 1046.5];
+      this.bgmTimer = setInterval(() => {
+        if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+        const i = this.step % 16;
+        // Driving bassline
+        this.tone(bass[i], bass[i], 0.11, 'sawtooth', 0.042);
+        // Arcade synth melody
+        if (lead[i]) this.tone(lead[i], lead[i], 0.14, 'triangle', 0.045);
+        // Kick on 0, 4, 8, 12
+        if (i % 4 === 0) this.tone(135, 44, 0.1, 'sine', 0.11);
+        // Snare on 4, 12
+        if (i === 4 || i === 12) this.noiseHit(0.09, 1800, 0.055);
+        // Fast hi-hat
+        if (i % 2 === 1) this.noiseHit(0.035, 7000, 0.022);
+        this.step++;
+      }, 125);
+    },
+
+    tick(speedRatio, boosting, inAir) {
       if (!this.ctx || !this.hum) return;
       const t = this.ctx.currentTime;
-      this.hGain.gain.setTargetAtTime(this.on ? 0.035 : 0, t, 0.06);
-      this.hum.frequency.setTargetAtTime(75 + speedRatio * 130, t, 0.06);
+      const baseHz = 72 + speedRatio * 135 + (boosting ? 55 : 0) + (inAir ? 25 : 0);
+      this.hum.frequency.setTargetAtTime(baseHz, t, 0.05);
+      this.hGain.gain.setTargetAtTime(boosting ? 0.048 : 0.028, t, 0.06);
+
+      const windDragExtra = Math.min(0.04, (st.windLoss || 0) * 0.0008);
+      this.windFilter.frequency.setTargetAtTime(340 + speedRatio * 1100 + (boosting ? 500 : 0), t, 0.07);
+      this.windGain.gain.setTargetAtTime(0.015 + speedRatio * 0.038 + windDragExtra + (boosting ? 0.03 : 0), t, 0.07);
+    },
+
+    jump()  { this.tone(240, 680, 0.2, 'sine', 0.1); },
+    land()  { this.tone(130, 46, 0.12, 'triangle', 0.12); },
+    boost() {
+      this.tone(170, 560, 0.3, 'sawtooth', 0.07);
+      this.noiseHit(0.22, 1200, 0.06);
+    },
+    crystal(combo) {
+      const pitch = 740 + Math.min(8, combo) * 70;
+      this.tone(pitch, pitch * 1.45, 0.13, 'sine', 0.09);
     }
   };
+
+  const sBtn = document.getElementById('btn-snd');
+  sBtn.textContent = Snd.muted ? '🔇' : '🔊';
+  sBtn.onclick = () => { Snd.init(); Snd.setMuted(!Snd.muted); };
+
+  const unlockAudio = () => Snd.init();
+  window.addEventListener('pointerdown', unlockAudio, { once: true });
+  window.addEventListener('keydown', unlockAudio, { once: true });
 
   // ======================================================
   // 4) CANVAS & PHYSICS USING REAL SHOP STATS
@@ -258,7 +400,7 @@
 
   const SEG_LEN = 200, DRAW_DIST = 100, TILE_SEGS = 6;
   const targetKmh = st.effectiveSpeed || 150;
-  const baseSpeedUnits = targetKmh * 20;      // Scales directly from Shop speed!
+  const baseSpeedUnits = targetKmh * 20;
   const boostSpeedUnits = baseSpeedUnits * 1.45;
   const steerPower = 1.65 + (st.ctrl / 100) * 1.25;
   const jumpPower = 840 + (st.jump / 100) * 320;
@@ -267,11 +409,10 @@
   const G = {
     z: 0, x: 0, vx: 0, speed: baseSpeedUnits * 0.6,
     boostT: 0, jumpY: 0, jumpVy: 0, tilt: 0, skyPan: 0,
-    t: 0, dist: 0, earnedPlx: 0,
+    t: 0, dist: 0, earnedPlx: 0, combo: 0, comboT: 0,
     in: { l: false, r: false, b: false }
   };
 
-  // Spawn PLX Crystals along the track
   const crystals = [];
   for (let s = 25; s < 3000; s += 18) {
     crystals.push({ seg: s, lane: (Math.sin(s * 1.7) * 0.58), got: false });
@@ -290,22 +431,28 @@
     Snd.init();
     if (G.jumpY <= 2) {
       G.jumpVy = jumpPower;
-      Snd.beep(260, 680, 0.2);
+      Snd.jump();
     }
   }
   function doBoost() {
     Snd.init();
+    if (G.boostT < 0.25) Snd.boost();
     G.boostT = 1.6;
-    Snd.beep(180, 540, 0.28);
+  }
+
+  function saveEarnedPlx() {
+    if (G.earnedPlx > 0) {
+      profile.plx = (profile.plx || 0) + G.earnedPlx;
+      G.earnedPlx = 0;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(profile)); } catch (_) {}
+    }
   }
 
   window.goGarage = () => {
-    if (G.earnedPlx > 0) {
-      profile.plx = (profile.plx || 0) + G.earnedPlx;
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(profile)); } catch (_) {}
-    }
+    saveEarnedPlx();
     window.location.href = 'index.html';
   };
+  window.addEventListener('pagehide', saveEarnedPlx);
 
   // Controls
   function bindBtn(id, onD, onU) {
@@ -319,9 +466,6 @@
   bindBtn('b-right', () => G.in.r = true,  () => G.in.r = false);
   bindBtn('b-boost', () => { G.in.b = true; doBoost(); }, () => G.in.b = false);
   bindBtn('b-jump',  () => doJump(), () => {});
-
-  const sBtn = document.getElementById('btn-snd');
-  sBtn.onclick = () => { Snd.on = !Snd.on; sBtn.textContent = Snd.on ? '🔊' : '🔇'; };
 
   let lastTX = null, startTY = null;
   canvas.addEventListener('touchstart', e => {
@@ -339,6 +483,7 @@
   canvas.addEventListener('touchend', () => { lastTX = startTY = null; });
 
   window.addEventListener('keydown', e => {
+    Snd.init();
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') G.in.l = true;
     if (e.code === 'ArrowRight' || e.code === 'KeyD') G.in.r = true;
     if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') doJump();
@@ -350,12 +495,15 @@
   });
 
   // ======================================================
-  // 5) GAME LOOP (FIXED HORIZON + GREEN BANKS + SHOP GEAR)
+  // 5) GAME LOOP
   // ======================================================
   let prev = performance.now();
+  let totalDisplayPlx = 0;
+
   function update(dt) {
     G.t += dt;
     if (G.boostT > 0) G.boostT = Math.max(0, G.boostT - dt);
+    if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0) G.combo = 0; }
     const boosting = G.boostT > 0 || G.in.b;
 
     const tgt = boosting ? boostSpeedUnits : baseSpeedUnits;
@@ -372,10 +520,14 @@
     G.tilt += (dir * 0.2 - G.tilt) * Math.min(1, dt * 10);
     G.skyPan -= curve * 24 * dt;
 
+    const wasAir = G.jumpY > 0;
     if (G.jumpY > 0 || G.jumpVy > 0) {
       G.jumpY += G.jumpVy * dt;
       G.jumpVy -= 2350 * dt;
-      if (G.jumpY <= 0) { G.jumpY = 0; G.jumpVy = 0; }
+      if (G.jumpY <= 0) {
+        G.jumpY = 0; G.jumpVy = 0;
+        if (wasAir) Snd.land();
+      }
     }
 
     // Collect PLX Crystals
@@ -383,9 +535,12 @@
       if (!cr.got && Math.abs(cr.seg - seg) <= 1 && Math.abs(cr.lane - G.x) < 0.28 && G.jumpY < 90) {
         cr.got = true;
         G.earnedPlx += 2;
-        Snd.beep(760, 1180, 0.14, 0.06);
-        for (let k = 0; k < 8; k++) {
-          particles.push({ x: playerScreenX(), y: H * 0.82, vx: (Math.random() - 0.5) * 180, vy: -Math.random() * 140, life: 0.45, col: '#38e8ff' });
+        totalDisplayPlx += 2;
+        G.combo++;
+        G.comboT = 2.5;
+        Snd.crystal(G.combo);
+        for (let k = 0; k < 9; k++) {
+          particles.push({ x: playerScreenX(), y: H * 0.82, vx: (Math.random() - 0.5) * 190, vy: -Math.random() * 145, life: 0.45, col: '#38e8ff' });
         }
       }
     }
@@ -397,10 +552,10 @@
     }
 
     const kmh = Math.round((G.speed / 20) * (boosting ? 1.05 : 1));
-    Snd.tick(kmh / 320);
+    Snd.tick(kmh / 320, boosting, G.jumpY > 5);
     document.getElementById('hud-spd').textContent = `${kmh} KM/H`;
     document.getElementById('hud-dist').textContent = `${Math.floor(G.dist)} m`;
-    document.getElementById('hud-plx').textContent = G.earnedPlx;
+    document.getElementById('hud-plx').textContent = totalDisplayPlx;
   }
 
   function render() {
@@ -429,7 +584,7 @@
       ctx.fillStyle = sg; ctx.fillRect(0, 0, W, horizonY + 20);
     }
 
-    // 2) Green Valley Banks (Fixes floating trees!) with Water River Center
+    // 2) Green Valley Banks + Smooth Sunset Seam Blender
     const bankGrad = ctx.createLinearGradient(0, horizonY, 0, H);
     bankGrad.addColorStop(0, '#6aa888');
     bankGrad.addColorStop(0.28, '#3b7a57');
@@ -437,7 +592,6 @@
     ctx.fillStyle = bankGrad;
     ctx.fillRect(0, horizonY, W, H - horizonY + 10);
 
-    // Soft sunset horizon fog seam-blender (Eliminates harsh line from screenshot!)
     const fogBand = ctx.createLinearGradient(0, horizonY - 38, 0, horizonY + 56);
     fogBand.addColorStop(0, 'rgba(255, 214, 153, 0)');
     fogBand.addColorStop(0.5, 'rgba(255, 214, 153, 0.72)');
@@ -471,13 +625,12 @@
       clipY = Math.min(clipY, f.y);
     }
 
-    // 4) Draw Smooth Road + River Sections + Trees + PLX Crystals + Gate
+    // 4) Draw Smooth Road + River Crossings + Trees + PLX Crystals + Gate
     for (let k = vis.length - 1; k >= 0; k--) {
-      const { i, n, f, botY } = vis[k];
+      const { n, f, botY } = vis[k];
       const segH = botY - f.y;
       if (segH <= 0.3) continue;
 
-      // Alternate lush riverbanks & turquoise river crossing sections
       const isWaterBridge = (Math.floor(n.segIdx / 45) % 3 === 1);
       if (isWaterBridge) {
         ctx.fillStyle = (n.segIdx % 2 === 0) ? '#1c7c8c' : '#186f7e';
@@ -511,7 +664,6 @@
         }
       }
 
-      // Trees stand ONLY on green land banks (never floating on water!)
       if (!isWaterBridge && A.tree.ok && n.segIdx % 6 === 0) {
         const tw = n.hw * 0.95;
         const th = tw * (A.tree.img.height / A.tree.img.width);
@@ -519,14 +671,12 @@
         ctx.drawImage(A.tree.img, n.x + n.hw * 1.1,  n.y - th * 0.92, tw, th);
       }
 
-      // PLX Gate
       if (A.gate.ok && n.segIdx % 70 === 30) {
         const gw = n.hw * 2.6;
         const gh = gw * (A.gate.img.height / A.gate.img.width);
         ctx.drawImage(A.gate.img, n.x - gw * 0.5, n.y - gh * 0.94, gw, gh);
       }
 
-      // PLX Crystals on the track
       for (const cr of crystals) {
         if (!cr.got && cr.seg === n.segIdx) {
           const cx = n.x + cr.lane * n.hw * 0.72;
@@ -545,14 +695,13 @@
       }
     }
 
-    // 5) Draw Equipped Board + Engine + Rider + Custom Hat!
+    // 5) Draw Equipped Board + Engine + Rider + Custom Hat
     const px = playerScreenX();
     const baseY = H * 0.87;
     const jumpPx = G.jumpY * 0.36;
     const hoverBob = G.jumpY > 0 ? 0 : Math.sin(G.t * 11) * 4;
     const sc = Math.min(W, H) / 420;
 
-    // Ground shadow
     const shS = Math.max(0.35, 1 - G.jumpY / 420);
     ctx.fillStyle = `rgba(6, 15, 28, ${(0.45 * shS).toFixed(2)})`;
     ctx.beginPath();
@@ -564,7 +713,6 @@
     ctx.rotate(G.tilt);
     ctx.scale(sc, sc);
 
-    // Engine boost glow underneath board
     const flameSize = (G.boostT > 0 || G.in.b) ? 58 : 26;
     const gl = ctx.createRadialGradient(0, 8, 4, 0, 8, flameSize);
     gl.addColorStop(0, 'rgba(56, 232, 255, 0.85)');
@@ -574,7 +722,6 @@
     ctx.arc(0, 8, flameSize, 0, Math.PI * 2);
     ctx.fill();
 
-    // Hoverboard Layer
     if (A.board.ok) {
       ctx.drawImage(A.board.img, -64, -22, 128, 72);
     } else {
@@ -582,18 +729,15 @@
       ctx.beginPath(); ctx.ellipse(0, 12, 54, 12, 0, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Micro Engine Layer
     if (A.eng.ok) {
       ctx.drawImage(A.eng.img, 24, -14, 46, 46);
     }
 
-    // Rider Layer (ALL shop riders work!)
     const rSize = 158;
     if (A.rider.ok) {
       ctx.drawImage(A.rider.img, -rSize / 2, -rSize + 18, rSize, rSize);
     }
 
-    // Hat Layer (Uses exact X / Y / Scale from your Studio!)
     if (A.hat.ok && eq.hats !== 'hat_none') {
       const headBaseY = -rSize + 18 + rSize * 0.16;
       const hx = hatT.x;
@@ -603,7 +747,6 @@
     }
     ctx.restore();
 
-    // Particles
     for (const p of particles) {
       ctx.globalAlpha = Math.max(0, p.life / 0.45);
       ctx.fillStyle = p.col;
