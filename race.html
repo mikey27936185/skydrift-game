@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>PLEXO DRIFT — Garage & Shop</title>
+  <style>
+    :root {
+      --bg: #080d18;
+      --card: rgba(16, 25, 43, 0.92);
+      --card-soft: rgba(255, 255, 255, 0.045);
+      --border: rgba(255, 255, 255, 0.11);
+      --cyan: #38e8ff;
+      --gold: #ffd166;
+      --orange: #ff9f1c;
+      --pink: #ff5ca8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(56, 232, 255, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 12%, rgba(255, 159, 28, 0.12), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: max(12px, env(safe-area-inset-top)) 14px calc(86px + env(safe-area-inset-bottom));
+    }
+
+    /* Top User Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .user-chip {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 6px 12px 6px 7px;
+      border-radius: 999px;
+    }
+
+    .avatar-dot {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--cyan), #2563eb);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 14px;
+      color: #06101e;
+    }
+
+    .user-meta .u-name {
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .user-meta .u-tier {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .balances {
+      display: flex;
+      gap: 6px;
+    }
+
+    .bal-pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .bal-usdt { border-color: rgba(34, 197, 94, 0.35); color: #4ade80; }
+    .bal-plx  { border-color: rgba(56, 232, 255, 0.35); color: var(--cyan); }
+
+    /* Brand Header */
+    .brand-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .brand-title {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      background: linear-gradient(90deg, var(--gold), var(--cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    /* Views */
+    .view { display: none; }
+    .view.active { display: block; animation: fadeIn 0.2s ease; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Showcase Stage Card */
+    .stage-card {
+      background:
+        radial-gradient(circle at 50% 35%, rgba(56, 232, 255, 0.14), transparent 62%),
+        var(--card);
+      border: 1px solid rgba(56, 232, 255, 0.24);
+      border-radius: 22px;
+      padding: 16px;
+      margin-bottom: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stage-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .tier-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 209, 102, 0.14);
+      border: 1px solid rgba(255, 209, 102, 0.38);
+      color: var(--gold);
+    }
+
+    .power-score {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+
+    .hero-showcase {
+      height: 184px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      margin: 4px 0 10px;
+    }
+
+    .platform-glow {
+      position: absolute;
+      bottom: 8px;
+      width: 190px;
+      height: 36px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(56, 232, 255, 0.45), rgba(56, 232, 255, 0) 70%);
+      filter: blur(4px);
+    }
+
+    .showcase-art {
+      width: 158px;
+      height: 158px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      z-index: 2;
+      animation: floatY 3s ease-in-out infinite;
+    }
+
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+
+    .showcase-art img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.55));
+    }
+
+    /* Equipped Mini Slots */
+    .loadout-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+
+    .slot-box {
+      background: rgba(8, 13, 24, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 7px 5px;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .slot-box:active { transform: scale(0.96); }
+
+    .slot-label {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      margin-bottom: 3px;
+      font-weight: 700;
+    }
+
+    .slot-val {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Performance Bars */
+    .stats-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .stats-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .stat-line {
+      margin-bottom: 9px;
+    }
+
+    .stat-line:last-child { margin-bottom: 0; }
+
+    .stat-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .fill-speed { background: linear-gradient(90deg, #0ea5e9, #38e8ff); }
+    .fill-wind  { background: linear-gradient(90deg, #22c55e, #4ade80); }
+    .fill-ctrl  { background: linear-gradient(90deg, #f59e0b, #ffd166); }
+    .fill-jump  { background: linear-gradient(90deg, #a855f7, #ff5ca8); }
+
+    .wind-alert {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      font-weight: 600;
+      display: none;
+    }
+
+    .wind-alert.warn {
+      display: block;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+    }
+
+    .wind-alert.good {
+      display: block;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: #86efac;
+    }
+
+    /* Race Mode Buttons */
+    .room-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .room-btn {
+      border: none;
+      border-radius: 16px;
+      padding: 13px 12px;
+      text-align: left;
+      cursor: pointer;
+      color: #fff;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .room-btn:active { transform: scale(0.97); }
+
+    .room-free {
+      background: linear-gradient(135deg, #0f766e, #059669);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+    }
+
+    .room-pro {
+      background: linear-gradient(135deg, #ea580c, #d97706);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+    }
+
+    .room-btn .r-tag {
+      font-size: 10px;
+      font-weight: 800;
+      opacity: 0.9;
+      margin-bottom: 3px;
+    }
+
+    .room-btn .r-title {
+      font-size: 15px;
+      font-weight: 900;
+      margin-bottom: 2px;
+    }
+
+    .room-btn .r-sub {
+      font-size: 11px;
+      opacity: 0.9;
+    }
+
+    /* Shop Category Tabs */
+    .cat-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .cat-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 12px;
+      padding: 9px 4px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .cat-btn.active {
+      background: rgba(56, 232, 255, 0.14);
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    /* Product Cards */
+    .shop-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      transition: 0.2s;
+    }
+
+    .item-card.equipped {
+      border-color: var(--cyan);
+      box-shadow: 0 0 18px rgba(56, 232, 255, 0.18);
+    }
+
+    .rarity-tag {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .r-starter   { background: rgba(148,163,184,0.2); color: #cbd5e1; }
+    .r-advanced  { background: rgba(34,197,94,0.2);   color: #4ade80; }
+    .r-rare      { background: rgba(56,232,255,0.2);  color: #38e8ff; }
+    .r-pro       { background: rgba(168,85,247,0.24); color: #d8b4fe; }
+    .r-epic      { background: rgba(249,115,22,0.24); color: #fdba74; }
+    .r-legendary { background: rgba(255,209,102,0.24);color: #ffd166; }
+
+    .item-art {
+      height: 88px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 12px 0 8px;
+      position: relative;
+    }
+
+    .item-art img {
+      max-width: 82px;
+      max-height: 82px;
+      object-fit: contain;
+    }
+
+    .item-name {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 3px;
+    }
+
+    .item-spec {
+      font-size: 11px;
+      color: var(--cyan);
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .item-note {
+      font-size: 10px;
+      color: var(--muted);
+      line-height: 1.35;
+      margin-bottom: 10px;
+      min-height: 26px;
+    }
+
+    .act-btn {
+      width: 100%;
+      border: none;
+      border-radius: 11px;
+      padding: 9px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .act-btn:active { transform: scale(0.96); }
+    .btn-buy      { background: linear-gradient(90deg, var(--gold), var(--orange)); color: #09101d; }
+    .btn-equip    { background: rgba(56, 232, 255, 0.18); border: 1px solid var(--cyan); color: #fff; }
+    .btn-equipped { background: rgba(34, 197, 94, 0.18); border: 1px solid #4ade80; color: #86efac; }
+    .btn-locked   { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239,68,68,0.45); color: #fca5a5; }
+
+    /* Wallet & Rank */
+    .wallet-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 15px;
+      margin-bottom: 12px;
+    }
+
+    .wallet-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .demo-btn {
+      border: 1px solid rgba(74, 222, 128, 0.45);
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .rank-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 10px;
+      border-radius: 12px;
+      background: var(--card-soft);
+      margin-bottom: 7px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .rank-row.me {
+      border: 1px solid var(--cyan);
+      background: rgba(56, 232, 255, 0.12);
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(10, 16, 29, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 10px max(10px, env(safe-area-inset-bottom));
+      z-index: 30;
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      min-width: 72px;
+    }
+
+    .nav-btn span.ico { font-size: 19px; }
+    .nav-btn.active { color: var(--cyan); }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(12, 20, 36, 0.96);
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 800;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.25s;
+      z-index: 50;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="toast"></div>
+
+  <div class="app">
+    <!-- Top User Bar -->
+    <div class="topbar">
+      <div class="user-chip">
+        <div class="avatar-dot">M</div>
+        <div class="user-meta">
+          <div class="u-name">@0XLmikey</div>
+          <div class="u-tier" id="top-tier-txt">Tier 1 • Amateur</div>
+        </div>
+      </div>
+      <div class="balances">
+        <div class="bal-pill bal-usdt">$<span id="bal-usdt">100</span></div>
+        <div class="bal-pill bal-plx">◆ <span id="bal-plx">60</span> PLX</div>
+      </div>
+    </div>
+
+    <!-- Brand Bar -->
+    <div class="brand-bar">
+      <div>
+        <div class="brand-title">PLEXO DRIFT</div>
+        <div class="brand-sub">built by Plexo • @PlexoGlobalBot</div>
+      </div>
+      <div class="brand-sub" id="saved-indicator">Cloud Ready</div>
+    </div>
+
+    <!-- VIEW 1: USER DASHBOARD & GARAGE -->
+    <section class="view active" id="view-garage">
+      <div class="stage-card">
+        <div class="stage-top">
+          <span class="tier-badge" id="stage-tier">TIER 1 • AMATEUR LEAGUE</span>
+          <span class="power-score">PWR <span id="power-num">150</span></span>
+        </div>
+
+        <div class="hero-showcase">
+          <div class="platform-glow" id="platform-glow"></div>
+          <div class="showcase-art" id="showcase-art"></div>
+        </div>
+
+        <div class="loadout-row">
+          <div class="slot-box" onclick="openShopCat('characters')">
+            <div class="slot-label">Rider</div>
+            <div class="slot-val" id="slot-char">Mikey</div>
+          </div>
+          <div class="slot-box" onclick="openShopCat('boards')">
+            <div class="slot-label">Board</div>
+            <div class="slot-val" id="slot-board">Classic</div>
+          </div>
+          <div class="slot-box" onclick="openShopCat('engines')">
+            <div class="slot-label">Engine</div>
+            <div class="slot-val" id="slot-engine">None</div>
+          </div>
+          <div class="slot-box" onclick="openShopCat('suits')">
+            <div class="slot-label">Wind Suit</div>
+            <div class="slot-val" id="slot-suit">Starter</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Realistic Performance Stats -->
+      <div class="stats-card">
+        <div class="stats-title">
+          <span>Realistic Performance</span>
+          <span id="eff-speed-label" style="color:var(--cyan)">150 KM/H</span>
+        </div>
+
+        <div class="stat-line">
+          <div class="stat-head">
+            <span>Effective Top Speed</span>
+            <span id="val-speed">150 / 380 KM/H</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill fill-speed" id="bar-speed" style="width:40%"></div></div>
+        </div>
+
+        <div class="stat-line">
+          <div class="stat-head">
+            <span>Wind Resistance (Aero Shield)</span>
+            <span id="val-wind">0%</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill fill-wind" id="bar-wind" style="width:0%"></div></div>
+        </div>
+
+        <div class="stat-line">
+          <div class="stat-head">
+            <span>Stability & Cornering</span>
+            <span id="val-ctrl">45%</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill fill-ctrl" id="bar-ctrl" style="width:45%"></div></div>
+        </div>
+
+        <div class="stat-line">
+          <div class="stat-head">
+            <span>Jump & Air Control</span>
+            <span id="val-jump">40%</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill fill-jump" id="bar-jump" style="width:40%"></div></div>
+        </div>
+
+        <div class="wind-alert" id="wind-alert"></div>
+      </div>
+
+      <!-- Race Entry -->
+      <div class="room-grid">
+        <button class="room-btn room-free" onclick="launchRace('free')">
+          <div class="r-tag">0 PLX ENTRY</div>
+          <div class="r-title">FREE RACE</div>
+          <div class="r-sub">Survive +15s: 10 PLX • Win: 30 PLX</div>
+        </button>
+        <button class="room-btn room-pro" onclick="launchRace('challenge')">
+          <div class="r-tag">10 PLX ENTRY</div>
+          <div class="r-title">50 PLX CLASH</div>
+          <div class="r-sub">5 Riders • Winner Takes 50 PLX</div>
+        </button>
+      </div>
+    </section>
+
+    <!-- VIEW 2: SHOP -->
+    <section class="view" id="view-shop">
+      <div class="cat-tabs">
+        <button class="cat-btn active" data-cat="characters" onclick="switchCat('characters')">Riders</button>
+        <button class="cat-btn" data-cat="boards" onclick="switchCat('boards')">Boards</button>
+        <button class="cat-btn" data-cat="engines" onclick="switchCat('engines')">Engines</button>
+        <button class="cat-btn" data-cat="suits" onclick="switchCat('suits')">Wind Suits</button>
+      </div>
+
+      <div class="shop-grid" id="shop-grid"></div>
+    </section>
+
+    <!-- VIEW 3: WALLET & LEADERBOARD -->
+    <section class="view" id="view-wallet">
+      <div class="wallet-card">
+        <div class="wallet-row">
+          <div>
+            <div style="font-size:12px;color:var(--muted);font-weight:700;">USDT Wallet Balance</div>
+            <div style="font-size:26px;font-weight:900;color:#4ade80;">$<span id="w-usdt">100</span> USDT</div>
+          </div>
+          <button class="demo-btn" onclick="addDemoFunds()">+ $250 Demo</button>
+        </div>
+        <div style="font-size:11.5px;color:var(--muted);line-height:1.5;">
+          Demo mode lets you test purchasing riders ($10–$100), hoverboards ($10–$100), micro-engines ($20–$200), and wind suits ($5–$80). Later we connect real USDT / Telegram Stars checkout via backend.
+        </div>
+      </div>
+
+      <div class="wallet-card">
+        <div style="font-size:13px;font-weight:800;color:var(--gold);margin-bottom:10px;">
+          Weekly Leaderboard • $18 USDT + 1,800 PLX Pool
+        </div>
+        <div class="rank-row"><span>#1 • @Lina_Drift</span><span style="color:var(--gold)">1,420 PLX</span></div>
+        <div class="rank-row"><span>#2 • @Tariq_SOL</span><span style="color:var(--cyan)">1,180 PLX</span></div>
+        <div class="rank-row me"><span>#3 • @0XLmikey (You)</span><span style="color:#4ade80"><span id="rank-plx">60</span> PLX</span></div>
+        <div class="rank-row"><span>#4 • @Sara_Ton</span><span style="color:var(--muted)">410 PLX</span></div>
+        <div class="rank-row"><span>#5 • @Zain_Pro</span><span style="color:var(--muted)">290 PLX</span></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-view="garage" onclick="switchView('garage')">
+      <span class="ico">🏁</span>
+      <span>Garage</span>
+    </button>
+    <button class="nav-btn" data-view="shop" onclick="switchView('shop')">
+      <span class="ico">🛒</span>
+      <span>Shop</span>
+    </button>
+    <button class="nav-btn" data-view="wallet" onclick="switchView('wallet')">
+      <span class="ico">💎</span>
+      <span>Wallet & Rank</span>
+    </button>
+  </nav>
+
+<script>
+(() => {
+  // =====================================
+  // 1) CATALOG DATA (ENGLISH ONLY)
+  // =====================================
+  const CATALOG = {
+    characters: [
+      { id: 'mikey',       name: 'Mikey',        price: 0,   rarity: 'starter',   ctrl: 45, jump: 40, accent: '#38e8ff', customImg: 'assets/mikey.png', note: 'Balanced starter rider for learning drifts.' },
+      { id: 'girl',        name: 'Aya (Girl)',   price: 0,   rarity: 'starter',   ctrl: 46, jump: 42, accent: '#ff5ca8', customImg: 'assets/girl.png',  note: 'Agile starter rider with smooth jumps.' },
+      { id: 'tariq',       name: 'Tariq',        price: 10,  rarity: 'advanced',  ctrl: 56, jump: 48, accent: '#22c55e', note: '+12% sharper cornering on tight curves.' },
+      { id: 'lina',        name: 'Lina',         price: 25,  rarity: 'rare',      ctrl: 64, jump: 62, accent: '#38bdf8', note: '+18% jump height & clean river landings.' },
+      { id: 'zain',        name: 'Zain',         price: 45,  rarity: 'pro',       ctrl: 74, jump: 68, accent: '#a855f7', note: '+25% anti-slip grip on icy bridges.' },
+      { id: 'sora',        name: 'Sora',         price: 70,  rarity: 'epic',      ctrl: 84, jump: 78, accent: '#f97316', note: '+30% mid-air control & faster boost recharge.' },
+      { id: 'cyber_mikey', name: 'Cyber Mikey',  price: 100, rarity: 'legendary', ctrl: 96, jump: 92, accent: '#ffd166', note: 'Elite stability & reduced side-impact knockback.' }
+    ],
+    boards: [
+      { id: 'board_classic',  name: 'Classic Board',     price: 0,   rarity: 'starter',   speed: 0,  ctrl: 0,  jump: 0,  maxEngine: 20,  accent: '#64748b', note: 'Supports engines up to +20 KM/H.' },
+      { id: 'board_bamboo',   name: 'Reinforced Bamboo', price: 10,  rarity: 'advanced',  speed: 8,  ctrl: 6,  jump: 10, maxEngine: 60,  accent: '#22c55e', note: 'Light frame. Supports engines up to +60 KM/H.' },
+      { id: 'board_titanium', name: 'Curved Titanium',   price: 25,  rarity: 'rare',      speed: 14, ctrl: 12, jump: 14, maxEngine: 100, accent: '#38e8ff', note: 'High grip. Supports engines up to +100 KM/H.' },
+      { id: 'board_carbon',   name: 'Carbon Drift',      price: 50,  rarity: 'epic',      speed: 22, ctrl: 18, jump: 20, maxEngine: 150, accent: '#a855f7', note: 'Shock absorber. Supports engines up to +150 KM/H.' },
+      { id: 'board_plexo',    name: 'Plexo V-Board',     price: 100, rarity: 'legendary', speed: 30, ctrl: 24, jump: 26, maxEngine: 200, accent: '#ffd166', note: 'Pro chassis. Unlocks all engines up to +200 KM/H.' }
+    ],
+    engines: [
+      { id: 'eng_none',    name: 'No Engine',      price: 0,   rarity: 'starter',   speed: 0,   accent: '#475569', note: 'Natural glide speed without thruster.' },
+      { id: 'eng_micro',   name: 'Micro Boost',    price: 20,  rarity: 'advanced',  speed: 20,  accent: '#22c55e', note: '+20 KM/H thrust. Fits Classic Board.' },
+      { id: 'eng_twin',    name: 'Twin Jet',       price: 50,  rarity: 'rare',      speed: 60,  accent: '#38e8ff', note: '+60 KM/H dual thruster. Needs Bamboo+.' },
+      { id: 'eng_pulse',   name: 'Pulse Core',     price: 90,  rarity: 'pro',       speed: 100, accent: '#a855f7', note: '+100 KM/H plasma drive. Needs Titanium+.' },
+      { id: 'eng_hyper',   name: 'Hyper Thruster', price: 140, rarity: 'epic',      speed: 150, accent: '#f97316', note: '+150 KM/H nitro jet. Needs Carbon Drift+.' },
+      { id: 'eng_quantum', name: 'Plexo Quantum',  price: 200, rarity: 'legendary', speed: 200, accent: '#ffd166', note: '+200 KM/H max power. Needs Plexo V-Board.' }
+    ],
+    suits: [
+      { id: 'suit_none',    name: 'Starter Outfit',   price: 0,  rarity: 'starter',   wind: 0,  accent: '#64748b', note: 'No wind shielding above 180 KM/H.' },
+      { id: 'suit_wind',    name: 'Windbreaker',      price: 5,  rarity: 'advanced',  wind: 20, accent: '#22c55e', note: '20% wind shield for light speed boosts.' },
+      { id: 'suit_aero',    name: 'Aero Rider Suit',  price: 15, rarity: 'rare',      wind: 40, accent: '#38e8ff', note: '40% aerodynamic drag reduction.' },
+      { id: 'suit_carbon',  name: 'Carbon Shell',     price: 30, rarity: 'pro',       wind: 60, accent: '#a855f7', note: '60% wind shield for medium engines.' },
+      { id: 'suit_falcon',  name: 'Falcon Aero Suit', price: 50, rarity: 'epic',      wind: 78, accent: '#f97316', note: '78% drag cut. Stable up to 300 KM/H.' },
+      { id: 'suit_apex',    name: 'Plexo Apex Suit',  price: 80, rarity: 'legendary', wind: 95, accent: '#ffd166', note: '95% total wind protection & blue slipstream.' }
+    ]
+  };
+
+  // =====================================
+  // 2) CODED VECTOR ARTWORK (SVG) + AUTO PNG UPGRADE
+  // =====================================
+  function getSvgArtwork(cat, item) {
+    const c = item.accent || '#38e8ff';
+    if (cat === 'boards') {
+      return `
+        <svg viewBox="0 0 120 70" width="90" height="58">
+          <defs>
+            <linearGradient id="bg_${item.id}" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="${c}" />
+              <stop offset="100%" stop-color="#0f172a" />
+            </linearGradient>
+          </defs>
+          <ellipse cx="60" cy="56" rx="44" ry="8" fill="${c}" opacity="0.22"/>
+          <path d="M12 36 Q24 18 60 18 Q96 18 108 36 Q96 48 60 48 Q24 48 12 36 Z" fill="url(#bg_${item.id})" stroke="#fff" stroke-width="2"/>
+          <path d="M28 33 L92 33" stroke="#fff" stroke-width="2.5" stroke-dasharray="10 6" opacity="0.85"/>
+          <circle cx="32" cy="46" r="5" fill="${c}" />
+          <circle cx="88" cy="46" r="5" fill="${c}" />
+        </svg>`;
+    }
+    if (cat === 'engines') {
+      return `
+        <svg viewBox="0 0 100 80" width="80" height="66">
+          <ellipse cx="22" cy="42" rx="16" ry="10" fill="${c}" opacity="0.35"/>
+          <polygon points="8,42 32,30 32,54" fill="${c}" opacity="0.9"/>
+          <rect x="30" y="24" width="46" height="36" rx="10" fill="#1e293b" stroke="${c}" stroke-width="3"/>
+          <rect x="40" y="32" width="24" height="20" rx="5" fill="${c}" opacity="0.85"/>
+          <rect x="76" y="30" width="12" height="24" rx="4" fill="#94a3b8"/>
+          <circle cx="52" cy="42" r="5" fill="#fff"/>
+        </svg>`;
+    }
+    if (cat === 'suits') {
+      return `
+        <svg viewBox="0 0 100 100" width="76" height="76">
+          <path d="M35 18 L65 18 L82 36 L72 48 L65 40 L65 82 L35 82 L35 40 L28 48 L18 36 Z" fill="#1e293b" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M40 24 L50 38 L60 24" fill="none" stroke="${c}" stroke-width="3"/>
+          <path d="M42 46 L58 46 M44 56 L56 56 M46 66 L54 66" stroke="${c}" stroke-width="3" stroke-linecap="round"/>
+          <path d="M12 24 Q24 20 30 24 M70 24 Q80 20 88 24" stroke="${c}" stroke-width="2" fill="none" opacity="0.7"/>
+        </svg>`;
+    }
+    // Characters fallback SVG (replaced automatically if PNG exists)
+    return `
+      <svg viewBox="0 0 100 100" width="78" height="78">
+        <circle cx="50" cy="50" r="42" fill="rgba(15,23,42,0.9)" stroke="${c}" stroke-width="3"/>
+        <circle cx="50" cy="36" r="14" fill="#fde68a"/>
+        <path d="M34 34 Q50 14 66 34 Q56 26 50 28 Q42 26 34 34 Z" fill="${c}"/>
+        <path d="M28 76 Q32 54 50 54 Q68 54 72 76 Z" fill="${c}" opacity="0.9"/>
+        <path d="M22 80 L78 80" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+      </svg>`;
+  }
+
+  // Loads real PNG from assets/shop/<id>.png (or customImg) seamlessly if present
+  function buildVisualHtml(cat, item, sizePx = 82) {
+    const imgPath = item.customImg || `assets/shop/${item.id}.png`;
+    return `
+      <div style="position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;">
+        <div class="svg-fallback">${getSvgArtwork(cat, item)}</div>
+        <img src="${imgPath}" alt="${item.name}" style="display:none;max-width:${sizePx}px;max-height:${sizePx}px;object-fit:contain;"
+          onload="this.style.display='block';this.previousElementSibling.style.display='none';"
+          onerror="this.remove();" />
+      </div>`;
+  }
+
+  // =====================================
+  // 3) PLAYER STATE & STORAGE
+  // =====================================
+  const STORAGE_KEY = 'plexo_drift_profile_v1';
+  const DEFAULT_STATE = {
+    usdt: 100,
+    plx: 60,
+    owned: {
+      characters: ['mikey', 'girl'],
+      boards: ['board_classic'],
+      engines: ['eng_none'],
+      suits: ['suit_none']
+    },
+    equipped: {
+      characters: 'mikey',
+      boards: 'board_classic',
+      engines: 'eng_none',
+      suits: 'suit_none'
+    }
+  };
+
+  let profile = loadProfile();
+  let currentCat = 'characters';
+
+  function loadProfile() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.equipped && parsed.owned) return parsed;
+      }
+    } catch (_) {}
+    return JSON.parse(JSON.stringify(DEFAULT_STATE));
+  }
+
+  function saveProfile() {
+    const stats = computeStats();
+    profile.computedStats = stats;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    } catch (_) {}
+  }
+
+  function getItem(cat, id) {
+    return CATALOG[cat].find(i => i.id === id) || CATALOG[cat][0];
+  }
+
+  function computeStats() {
+    const ch = getItem('characters', profile.equipped.characters);
+    const bd = getItem('boards', profile.equipped.boards);
+    const en = getItem('engines', profile.equipped.engines);
+    const su = getItem('suits', profile.equipped.suits);
+
+    const rawSpeed = 150 + bd.speed + en.speed;
+    const windExcess = Math.max(0, rawSpeed - 180);
+    const windLoss = Math.round(windExcess * (1 - su.wind / 100) * 0.45);
+    const effectiveSpeed = rawSpeed - windLoss;
+
+    const ctrl = Math.min(100, ch.ctrl + bd.ctrl);
+    const jump = Math.min(100, ch.jump + bd.jump);
+    const wind = su.wind;
+
+    const power = Math.round(effectiveSpeed + ctrl + jump + wind * 0.6);
+
+    let tier = 1, tierName = 'Tier 1 • Amateur League';
+    if (power >= 440) { tier = 3; tierName = 'Tier 3 • VIP Elite League'; }
+    else if (power >= 290) { tier = 2; tierName = 'Tier 2 • Pro League'; }
+
+    return { ch, bd, en, su, rawSpeed, windLoss, effectiveSpeed, ctrl, jump, wind, power, tier, tierName };
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  // =====================================
+  // 4) RENDER DASHBOARD & SHOP
+  // =====================================
+  function renderDashboard() {
+    const s = computeStats();
+
+    document.getElementById('bal-usdt').textContent = profile.usdt;
+    document.getElementById('bal-plx').textContent = profile.plx;
+    document.getElementById('w-usdt').textContent = profile.usdt;
+    document.getElementById('rank-plx').textContent = profile.plx;
+
+    document.getElementById('top-tier-txt').textContent = s.tierName;
+    document.getElementById('stage-tier').textContent = s.tierName.toUpperCase();
+    document.getElementById('power-num').textContent = s.power;
+
+    document.getElementById('slot-char').textContent = s.ch.name;
+    document.getElementById('slot-board').textContent = s.bd.name;
+    document.getElementById('slot-engine').textContent = s.en.speed > 0 ? `+${s.en.speed} KM/H` : 'None';
+    document.getElementById('slot-suit').textContent = `${s.su.wind}% Wind`;
+
+    // Showcase art
+    document.getElementById('showcase-art').innerHTML = buildVisualHtml('characters', s.ch, 150);
+    document.getElementById('platform-glow').style.background =
+      `radial-gradient(circle, ${s.en.speed > 0 ? s.en.accent : s.ch.accent}88, transparent 70%)`;
+
+    // Stats bars
+    document.getElementById('eff-speed-label').textContent = `${s.effectiveSpeed} KM/H`;
+    document.getElementById('val-speed').textContent =
+      s.windLoss > 0 ? `${s.effectiveSpeed} KM/H (-${s.windLoss} drag)` : `${s.effectiveSpeed} / 380 KM/H`;
+    document.getElementById('bar-speed').style.width = `${Math.min(100, (s.effectiveSpeed / 380) * 100)}%`;
+
+    document.getElementById('val-wind').textContent = `${s.wind}%`;
+    document.getElementById('bar-wind').style.width = `${s.wind}%`;
+
+    document.getElementById('val-ctrl').textContent = `${s.ctrl}%`;
+    document.getElementById('bar-ctrl').style.width = `${s.ctrl}%`;
+
+    document.getElementById('val-jump').textContent = `${s.jump}%`;
+    document.getElementById('bar-jump').style.width = `${s.jump}%`;
+
+    // Wind drag realism alert
+    const alertBox = document.getElementById('wind-alert');
+    if (s.windLoss >= 8) {
+      alertBox.className = 'wind-alert warn';
+      alertBox.textContent = `⚠️ High Wind Drag: Losing -${s.windLoss} KM/H at high speed. Equip a stronger Wind Suit to unlock your engine's full power!`;
+    } else if (s.en.speed > 0) {
+      alertBox.className = 'wind-alert good';
+      alertBox.textContent = `✅ Aerodynamic Balance Optimal: Your Wind Suit handles ${s.effectiveSpeed} KM/H smoothly.`;
+    } else {
+      alertBox.className = 'wind-alert';
+    }
+
+    saveProfile();
+  }
+
+  function renderShop() {
+    const grid = document.getElementById('shop-grid');
+    grid.innerHTML = '';
+    const items = CATALOG[currentCat];
+    const currentBoard = getItem('boards', profile.equipped.boards);
+
+    items.forEach(item => {
+      const owned = profile.owned[currentCat].includes(item.id);
+      const equipped = profile.equipped[currentCat] === item.id;
+      const incompatibleEngine = (currentCat === 'engines' && item.speed > currentBoard.maxEngine);
+
+      let specText = '';
+      if (currentCat === 'characters') specText = `Control ${item.ctrl}% • Jump ${item.jump}%`;
+      if (currentCat === 'boards')     specText = `+${item.speed} KM/H • Max Eng +${item.maxEngine}`;
+      if (currentCat === 'engines')    specText = `+${item.speed} KM/H Boost`;
+      if (currentCat === 'suits')      specText = `${item.wind}% Wind Shield`;
+
+      let btnClass = 'btn-buy', btnText = `Buy $${item.price}`;
+      if (equipped) {
+        btnClass = 'btn-equipped';
+        btnText = 'Equipped ✓';
+      } else if (owned && incompatibleEngine) {
+        btnClass = 'btn-locked';
+        btnText = `Need +${item.speed} Board`;
+      } else if (owned) {
+        btnClass = 'btn-equip';
+        btnText = 'Equip';
+      }
+
+      const card = document.createElement('div');
+      card.className = `item-card ${equipped ? 'equipped' : ''}`;
+      card.innerHTML = `
+        <span class="rarity-tag r-${item.rarity}">${item.rarity}</span>
+        <div class="item-art">${buildVisualHtml(currentCat, item, 80)}</div>
+        <div>
+          <div class="item-name">${item.name}</div>
+          <div class="item-spec">${specText}</div>
+          <div class="item-note">${item.note}</div>
+          <button class="act-btn ${btnClass}" onclick="handleItemAction('${currentCat}','${item.id}')">${btnText}</button>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  // =====================================
+  // 5) USER ACTIONS
+  // =====================================
+  window.handleItemAction = (cat, id) => {
+    const item = getItem(cat, id);
+    const owned = profile.owned[cat].includes(id);
+    const currentBoard = getItem('boards', profile.equipped.boards);
+
+    if (!owned) {
+      if (profile.usdt < item.price) {
+        showToast(`Not enough USDT ($${item.price} required). Tap Wallet for Demo funds!`);
+        return;
+      }
+      profile.usdt -= item.price;
+      profile.owned[cat].push(id);
+      showToast(`Purchased ${item.name}! 🎉`);
+    }
+
+    // Check board compatibility for engines
+    if (cat === 'engines' && item.speed > currentBoard.maxEngine) {
+      showToast(`Upgrade your Hoverboard first to mount ${item.name} (+${item.speed} KM/H)!`);
+      renderDashboard();
+      renderShop();
+      return;
+    }
+
+    profile.equipped[cat] = id;
+
+    // If switching to a weaker board, auto-unequip oversized engine
+    if (cat === 'boards') {
+      const curEng = getItem('engines', profile.equipped.engines);
+      if (curEng.speed > item.maxEngine) {
+        profile.equipped.engines = 'eng_none';
+        showToast(`Equipped ${item.name}. Engine unmounted (exceeds board limit).`);
+      } else {
+        showToast(`Equipped ${item.name}!`);
+      }
+    } else if (owned) {
+      showToast(`Equipped ${item.name}!`);
+    }
+
+    renderDashboard();
+    renderShop();
+  };
+
+  window.switchView = (viewName) => {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById(`view-${viewName}`).classList.add('active');
+    document.querySelectorAll('.nav-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.view === viewName);
+    });
+    if (viewName === 'shop') renderShop();
+    if (viewName === 'garage') renderDashboard();
+  };
+
+  window.switchCat = (cat) => {
+    currentCat = cat;
+    document.querySelectorAll('.cat-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.cat === cat);
+    });
+    renderShop();
+  };
+
+  window.openShopCat = (cat) => {
+    switchView('shop');
+    switchCat(cat);
+  };
+
+  window.addDemoFunds = () => {
+    profile.usdt += 250;
+    showToast('Added +$250 Demo USDT to test the shop!');
+    renderDashboard();
+    renderShop();
+  };
+
+  window.launchRace = (mode) => {
+    saveProfile();
+    if (mode === 'challenge' && profile.plx < 10) {
+      showToast('You need 10 PLX to enter the 50 PLX Clash!');
+      return;
+    }
+    const s = computeStats();
+    showToast(`Launching ${mode === 'free' ? 'Free Race' : '50 PLX Clash'} at ${s.effectiveSpeed} KM/H...`);
+    // If race.html exists in your repo, open it automatically:
+    fetch('race.html', { method: 'HEAD' }).then(res => {
+      if (res.ok) window.location.href = `race.html?mode=${mode}`;
+    }).catch(() => {});
+  };
+
+  renderDashboard();
+  renderShop();
+})();
+</script>
+</body>
+</html>
