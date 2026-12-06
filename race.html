@@ -22,7 +22,7 @@
     }
 
     .hud-card {
-      background: rgba(5, 13, 28, 0.75);
+      background: rgba(5, 13, 28, 0.76);
       backdrop-filter: blur(8px);
       border: 1px solid rgba(56, 232, 255, 0.28);
       border-radius: 14px;
@@ -40,7 +40,7 @@
       padding: 0 12px;
       border-radius: 12px;
       border: 1px solid rgba(56, 232, 255, 0.35);
-      background: rgba(5, 13, 28, 0.82);
+      background: rgba(5, 13, 28, 0.84);
       color: #fff;
       font-size: 13px;
       font-weight: 800;
@@ -108,34 +108,44 @@
 
 <script>
 (() => {
-  // ======================================================
-  // 1) READ EQUIPPED RIDER, HAT, BOARD, ENGINE & SUIT
-  // ======================================================
-  const STORAGE_KEY = 'plexo_drift_profile_v2';
+  const STORAGE_KEY = 'plexo_drift_profile_v3';
   const MUTE_KEY = 'plexo_drift_muted';
+
+  // Per-rider calibrated head anchors matching index.html
+  const RIDER_META = {
+    mikey:       { headX: -4,  headY: -62, builtIn: true },
+    girl:        { headX: -14, headY: -64, builtIn: true },
+    tariq:       { headX: -10, headY: -68, builtIn: false },
+    lina:        { headX: -4,  headY: -66, builtIn: false },
+    zain:        { headX: -12, headY: -68, builtIn: false },
+    sora:        { headX: -6,  headY: -68, builtIn: false },
+    cyber_mikey: { headX: 8,   headY: -68, builtIn: false }
+  };
+  const INNER_WHITE_HATS = new Set(['hat_straw', 'hat_cyber_cap', 'hat_catphones', 'hat_angel_halo', 'hat_ninja_scarf', 'hat_kasa', 'hat_goggles']);
 
   let profile = {
     plx: 60,
     equipped: { characters: 'mikey', hats: 'hat_none', boards: 'board_classic', engines: 'eng_none', suits: 'suit_none' },
-    hatTransform: { x: 0, y: -12, scale: 1.05 },
+    activeHatTransform: { x: 0, y: -10, scale: 0.85, rot: 0 },
     computedStats: { effectiveSpeed: 150, ctrl: 45, jump: 42, wind: 0, windLoss: 0 }
   };
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('plexo_drift_profile_v2');
     if (raw) profile = { ...profile, ...JSON.parse(raw) };
   } catch (_) {}
 
   const eq = profile.equipped;
   const st = profile.computedStats || { effectiveSpeed: 150, ctrl: 45, jump: 42, wind: 0, windLoss: 0 };
-  const hatT = profile.hatTransform || { x: 0, y: -12, scale: 1.05 };
+  const meta = RIDER_META[eq.characters] || RIDER_META.mikey;
+  const hatT = profile.activeHatTransform || { x: 0, y: -10, scale: 0.85, rot: 0 };
 
   document.getElementById('hud-rider').textContent =
     `${eq.characters.replace('_', ' ').toUpperCase()} • Max ${st.effectiveSpeed} KM/H • Wind ${st.wind}%`;
 
   // ======================================================
-  // 2) SMART LOADER + UPGRADED BG STRIPPER (WHITE/GREY/CHECKER)
+  // 1) PRO BG STRIPPER (OUTER + INNER WHITE TRIANGLE FIX)
   // ======================================================
-  function stripBg(img) {
+  function stripBg(img, removeInnerWhite = false) {
     const w = img.naturalWidth, h = img.naturalHeight;
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
@@ -145,62 +155,69 @@
     let dObj;
     try { dObj = g.getImageData(0, 0, w, h); } catch (_) { return img; }
     const d = dObj.data;
-    if (d[3] < 230 || d[(w - 1) * 4 + 3] < 230) return img;
 
-    const r1 = d[0], g1 = d[1], b1 = d[2];
-    const sat1 = Math.max(r1, g1, b1) - Math.min(r1, g1, b1);
+    if (d[3] >= 230 && d[(w - 1) * 4 + 3] >= 230) {
+      const r1 = d[0], g1 = d[1], b1 = d[2];
+      const sat1 = Math.max(r1, g1, b1) - Math.min(r1, g1, b1);
+      let isChecker = false, r2 = r1, g2 = g1, b2 = b1;
+      if (sat1 < 18 && r1 > 175) {
+        for (let x = 4; x < w; x += 6) {
+          const p = x * 4;
+          const sat = Math.max(d[p], d[p + 1], d[p + 2]) - Math.min(d[p], d[p + 1], d[p + 2]);
+          const diff = Math.abs(d[p] - r1) + Math.abs(d[p + 1] - g1) + Math.abs(d[p + 2] - b1);
+          if (sat < 18 && d[p] > 165 && diff > 25) {
+            isChecker = true; r2 = d[p]; g2 = d[p + 1]; b2 = d[p + 2]; break;
+          }
+        }
+      }
+      const vis = new Uint8Array(w * h), q = new Int32Array(w * h);
+      let hd = 0, tl = 0;
+      const push = (i) => { if (!vis[i]) { vis[i] = 1; q[tl++] = i; } };
+      for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+      for (let y = 1; y < h - 1; y++) { push(y * w); push(y * w + (w - 1)); }
 
-    let isChecker = false, r2 = r1, g2 = g1, b2 = b1;
-    if (sat1 < 18 && r1 > 175) {
-      for (let x = 4; x < w; x += 6) {
-        const p = x * 4;
-        const sat = Math.max(d[p], d[p + 1], d[p + 2]) - Math.min(d[p], d[p + 1], d[p + 2]);
-        const diff = Math.abs(d[p] - r1) + Math.abs(d[p + 1] - g1) + Math.abs(d[p + 2] - b1);
-        if (sat < 18 && d[p] > 165 && diff > 25) {
-          isChecker = true;
-          r2 = d[p]; g2 = d[p + 1]; b2 = d[p + 2];
-          break;
+      while (hd < tl) {
+        const idx = q[hd++], p = idx * 4;
+        const rr = d[p], gg = d[p + 1], bb = d[p + 2];
+        let dist = Math.abs(rr - r1) + Math.abs(gg - g1) + Math.abs(bb - b1);
+        if (isChecker) {
+          const d2 = Math.abs(rr - r2) + Math.abs(gg - g2) + Math.abs(bb - b2);
+          if (d2 < dist) dist = d2;
+          const sat = Math.max(rr, gg, bb) - Math.min(rr, gg, bb);
+          if (sat < 16 && rr >= Math.min(r1, r2) - 18 && rr <= Math.max(r1, r2) + 18) dist = 0;
+        }
+        if (dist <= 56) {
+          d[p + 3] = 0;
+          const x = idx % w, y = (idx - x) / w;
+          if (x > 0) push(idx - 1);
+          if (x < w - 1) push(idx + 1);
+          if (y > 0) push(idx - w);
+          if (y < h - 1) push(idx + w);
+        } else if (dist < 118) {
+          const a = Math.round(((dist - 56) / 62) * 255);
+          if (a < d[p + 3]) d[p + 3] = a;
         }
       }
     }
 
-    const vis = new Uint8Array(w * h), q = new Int32Array(w * h);
-    let hd = 0, tl = 0;
-    const push = (i) => { if (!vis[i]) { vis[i] = 1; q[tl++] = i; } };
-    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
-    for (let y = 1; y < h - 1; y++) { push(y * w); push(y * w + (w - 1)); }
-
-    const HARD = 54, SOFT = 115;
-    while (hd < tl) {
-      const idx = q[hd++], p = idx * 4;
-      const rr = d[p], gg = d[p + 1], bb = d[p + 2];
-      let dist = Math.abs(rr - r1) + Math.abs(gg - g1) + Math.abs(bb - b1);
-      if (isChecker) {
-        const d2 = Math.abs(rr - r2) + Math.abs(gg - g2) + Math.abs(bb - b2);
-        if (d2 < dist) dist = d2;
-        const sat = Math.max(rr, gg, bb) - Math.min(rr, gg, bb);
-        if (sat < 16 && rr >= Math.min(r1, r2) - 18 && rr <= Math.max(r1, r2) + 18) dist = 0;
-      }
-      if (dist <= HARD) {
-        d[p + 3] = 0;
-        const x = idx % w, y = (idx - x) / w;
-        if (x > 0) push(idx - 1);
-        if (x < w - 1) push(idx + 1);
-        if (y > 0) push(idx - w);
-        if (y < h - 1) push(idx + w);
-      } else if (dist < SOFT) {
-        const a = Math.round(((dist - HARD) / (SOFT - HARD)) * 255);
-        if (a < d[p + 3]) d[p + 3] = a;
+    if (removeInnerWhite) {
+      for (let p = 0; p < d.length; p += 4) {
+        if (d[p + 3] === 0) continue;
+        const minC = Math.min(d[p], d[p + 1], d[p + 2]);
+        const maxC = Math.max(d[p], d[p + 1], d[p + 2]);
+        if (minC > 236 && (maxC - minC) < 16) d[p + 3] = 0;
+        else if (minC > 220 && (maxC - minC) < 16) d[p + 3] = Math.round(((236 - minC) / 16) * 255);
       }
     }
+
     g.putImageData(dObj, 0, 0);
     return c;
   }
 
-  function loadAsset(basePaths, shouldStrip = true) {
+  function loadAsset(basePaths, shouldStrip = true, innerWhite = false) {
     const o = { ok: false, img: null };
     if (!basePaths.length) return o;
-    const exts = ['.png', '.jpg', '.jpeg', '.webp'];
+    const exts = ['.jpg', '.png', '.jpeg', '.webp'];
     const urls = [];
     basePaths.forEach(p => exts.forEach(e => urls.push(p + e)));
     let i = 0;
@@ -208,7 +225,7 @@
       if (i >= urls.length) return;
       const im = new Image();
       im.crossOrigin = 'anonymous';
-      im.onload = () => { o.img = shouldStrip ? stripBg(im) : im; o.ok = true; };
+      im.onload = () => { o.img = shouldStrip ? stripBg(im, innerWhite) : im; o.ok = true; };
       im.onerror = next;
       im.src = urls[i++];
     }
@@ -216,8 +233,12 @@
     return o;
   }
 
-  const riderPaths = [`assets/${eq.characters}`, `assets/shop/${eq.characters}`];
-  const hatPaths = eq.hats === 'hat_none' ? [] : [`assets/${eq.hats}`, `assets/shop/${eq.hats}`];
+  // Load dedicated *_ride back-view skating pose first!
+  const riderPaths = meta.builtIn
+    ? [`assets/${eq.characters}`]
+    : [`assets/${eq.characters}_ride`, `assets/${eq.characters}`];
+
+  const hatPaths = eq.hats === 'hat_none' ? [] : [`assets/${eq.hats}`];
 
   const A = {
     sky:   loadAsset(['assets/stage1_sky'], false),
@@ -225,20 +246,19 @@
     tree:  loadAsset(['assets/stage1_tree'], true),
     gate:  loadAsset(['assets/stage1_gate'], true),
     ramp:  loadAsset(['assets/stage1_ramp'], true),
-    rider: loadAsset(riderPaths, true),
-    board: loadAsset([`assets/${eq.boards}`, `assets/shop/${eq.boards}`], true),
-    eng:   loadAsset(eq.engines === 'eng_none' ? [] : [`assets/${eq.engines}`, `assets/shop/${eq.engines}`], true),
-    hat:   loadAsset(hatPaths, true)
+    rider: loadAsset(riderPaths, true, false),
+    board: loadAsset([`assets/${eq.boards}`], true, false),
+    eng:   loadAsset(eq.engines === 'eng_none' ? [] : [`assets/${eq.engines}`], true, false),
+    hat:   loadAsset(hatPaths, true, INNER_WHITE_HATS.has(eq.hats))
   };
 
   // ======================================================
-  // 3) FULL RACE AUDIO (DRIFT BGM + ENGINE + WIND + SFX)
+  // 2) SMOOTH & CLEAN RACE AUDIO (NO HARSH SAWTOOTH BUZZ!)
   // ======================================================
   const Snd = {
     ctx: null,
     master: null,
-    hum: null,
-    hGain: null,
+    lp: null,
     windFilter: null,
     windGain: null,
     bgmTimer: null,
@@ -246,47 +266,43 @@
     muted: localStorage.getItem(MUTE_KEY) === '1',
 
     init() {
-      if (this.ctx) {
-        if (this.ctx.state === 'suspended') this.ctx.resume();
-        return;
-      }
+      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
+
+      this.lp = this.ctx.createBiquadFilter();
+      this.lp.type = 'lowpass';
+      this.lp.frequency.value = 1600;
+
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.72;
-      this.master.connect(this.ctx.destination);
+      this.master.gain.value = this.muted ? 0 : 0.42;
+      this.lp.connect(this.master).connect(this.ctx.destination);
 
-      // Continuous Hover / Micro-Engine Turbine
-      this.hum = this.ctx.createOscillator();
-      this.hGain = this.ctx.createGain();
-      this.hum.type = eq.engines === 'eng_none' ? 'triangle' : 'sawtooth';
-      const humFilter = this.ctx.createBiquadFilter();
-      humFilter.type = 'lowpass';
-      humFilter.frequency.value = 380;
-      this.hum.frequency.value = 80;
-      this.hGain.gain.value = 0.025;
-      this.hum.connect(humFilter).connect(this.hGain).connect(this.master);
-      this.hum.start();
-
-      // Continuous High-Speed Wind Noise
+      // Soft natural wind rush (filtered pink-ish noise)
       const nLen = this.ctx.sampleRate * 2;
       const nBuf = this.ctx.createBuffer(1, nLen, this.ctx.sampleRate);
       const nd = nBuf.getChannelData(0);
-      for (let i = 0; i < nLen; i++) nd[i] = Math.random() * 2 - 1;
+      let b0 = 0;
+      for (let i = 0; i < nLen; i++) {
+        b0 = 0.92 * b0 + (Math.random() * 2 - 1) * 0.08;
+        nd[i] = b0 * 3.5;
+      }
       const noise = this.ctx.createBufferSource();
       noise.buffer = nBuf;
       noise.loop = true;
+
       this.windFilter = this.ctx.createBiquadFilter();
       this.windFilter.type = 'bandpass';
-      this.windFilter.frequency.value = 500;
-      this.windFilter.Q.value = 1.2;
+      this.windFilter.frequency.value = 320;
+      this.windFilter.Q.value = 0.8;
+
       this.windGain = this.ctx.createGain();
-      this.windGain.gain.value = 0.015;
+      this.windGain.gain.value = 0.04;
       noise.connect(this.windFilter).connect(this.windGain).connect(this.master);
       noise.start();
 
-      this.startMusic();
+      this.startBGM();
     },
 
     setMuted(m) {
@@ -294,97 +310,64 @@
       localStorage.setItem(MUTE_KEY, m ? '1' : '0');
       document.getElementById('btn-snd').textContent = m ? '🔇' : '🔊';
       if (this.master && this.ctx) {
-        this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.04);
+        this.master.gain.setTargetAtTime(m ? 0 : 0.42, this.ctx.currentTime, 0.05);
       }
     },
 
-    tone(f1, f2, dur, type = 'sine', vol = 0.08, delay = 0) {
-      if (this.muted || !this.ctx || !this.master) return;
-      const t = this.ctx.currentTime + delay;
+    softNote(f1, f2, dur, vol = 0.08, type = 'sine') {
+      if (this.muted || !this.ctx || !this.lp) return;
+      const t = this.ctx.currentTime;
       const o = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       o.type = type;
       o.frequency.setValueAtTime(f1, t);
-      if (f2 && f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+      if (f2 && f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(25, f2), t + dur);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+      g.gain.linearRampToValueAtTime(vol, t + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g).connect(this.master);
+      o.connect(g).connect(this.lp);
       o.start(t);
-      o.stop(t + dur + 0.03);
+      o.stop(t + dur + 0.04);
     },
 
-    noiseHit(dur, freq, vol) {
-      if (this.muted || !this.ctx || !this.master) return;
-      const len = Math.floor(this.ctx.sampleRate * dur);
-      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-      const d = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-      const src = this.ctx.createBufferSource();
-      src.buffer = buf;
-      const f = this.ctx.createBiquadFilter();
-      f.type = 'highpass'; f.frequency.value = freq;
-      const g = this.ctx.createGain(); g.gain.value = vol;
-      src.connect(f).connect(g).connect(this.master);
-      src.start();
-    },
-
-    startMusic() {
+    startBGM() {
       if (this.bgmTimer) return;
-      // Energetic 16-step anime arcade drift beat (D minor pentatonic)
-      const bass = [73.42, 73.42, 146.83, 73.42, 87.31, 87.31, 174.61, 87.31, 98, 98, 196, 98, 110, 110, 130.81, 98];
-      const lead = [587.33, 0, 698.46, 783.99, 880, 0, 783.99, 698.46, 587.33, 0, 523.25, 587.33, 698.46, 0, 880, 1046.5];
+      // Smooth warm synthwave cruise groove (all pure sine + warm triangle)
+      const bass = [110, 0, 110, 130.81, 87.31, 0, 87.31, 98, 130.81, 0, 130.81, 146.83, 98, 0, 110, 123.47];
+      const mel  = [440, 0, 523.25, 0, 659.25, 587.33, 523.25, 0, 523.25, 0, 659.25, 0, 783.99, 659.25, 587.33, 0];
       this.bgmTimer = setInterval(() => {
         if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
         const i = this.step % 16;
-        // Driving bassline
-        this.tone(bass[i], bass[i], 0.11, 'sawtooth', 0.042);
-        // Arcade synth melody
-        if (lead[i]) this.tone(lead[i], lead[i], 0.14, 'triangle', 0.045);
-        // Kick on 0, 4, 8, 12
-        if (i % 4 === 0) this.tone(135, 44, 0.1, 'sine', 0.11);
-        // Snare on 4, 12
-        if (i === 4 || i === 12) this.noiseHit(0.09, 1800, 0.055);
-        // Fast hi-hat
-        if (i % 2 === 1) this.noiseHit(0.035, 7000, 0.022);
+        if (bass[i]) this.softNote(bass[i], bass[i], 0.24, 0.09, 'triangle');
+        if (mel[i])  this.softNote(mel[i], mel[i], 0.28, 0.045, 'sine');
+        if (i % 4 === 0) this.softNote(95, 42, 0.13, 0.11, 'sine'); // warm soft kick
         this.step++;
-      }, 125);
+      }, 175);
     },
 
-    tick(speedRatio, boosting, inAir) {
-      if (!this.ctx || !this.hum) return;
+    tick(speedRatio, boosting) {
+      if (!this.ctx || !this.windFilter) return;
       const t = this.ctx.currentTime;
-      const baseHz = 72 + speedRatio * 135 + (boosting ? 55 : 0) + (inAir ? 25 : 0);
-      this.hum.frequency.setTargetAtTime(baseHz, t, 0.05);
-      this.hGain.gain.setTargetAtTime(boosting ? 0.048 : 0.028, t, 0.06);
-
-      const windDragExtra = Math.min(0.04, (st.windLoss || 0) * 0.0008);
-      this.windFilter.frequency.setTargetAtTime(340 + speedRatio * 1100 + (boosting ? 500 : 0), t, 0.07);
-      this.windGain.gain.setTargetAtTime(0.015 + speedRatio * 0.038 + windDragExtra + (boosting ? 0.03 : 0), t, 0.07);
+      this.windFilter.frequency.setTargetAtTime(240 + speedRatio * 550 + (boosting ? 350 : 0), t, 0.08);
+      this.windGain.gain.setTargetAtTime(0.03 + speedRatio * 0.06 + (boosting ? 0.05 : 0), t, 0.08);
     },
 
-    jump()  { this.tone(240, 680, 0.2, 'sine', 0.1); },
-    land()  { this.tone(130, 46, 0.12, 'triangle', 0.12); },
-    boost() {
-      this.tone(170, 560, 0.3, 'sawtooth', 0.07);
-      this.noiseHit(0.22, 1200, 0.06);
-    },
+    jump()  { this.softNote(260, 520, 0.18, 0.11, 'sine'); },
+    land()  { this.softNote(110, 48, 0.12, 0.12, 'sine'); },
+    boost() { this.softNote(220, 480, 0.28, 0.1, 'triangle'); },
     crystal(combo) {
-      const pitch = 740 + Math.min(8, combo) * 70;
-      this.tone(pitch, pitch * 1.45, 0.13, 'sine', 0.09);
+      const f = 660 + Math.min(6, combo) * 65;
+      this.softNote(f, f * 1.25, 0.16, 0.09, 'sine');
     }
   };
 
   const sBtn = document.getElementById('btn-snd');
   sBtn.textContent = Snd.muted ? '🔇' : '🔊';
   sBtn.onclick = () => { Snd.init(); Snd.setMuted(!Snd.muted); };
-
-  const unlockAudio = () => Snd.init();
-  window.addEventListener('pointerdown', unlockAudio, { once: true });
-  window.addEventListener('keydown', unlockAudio, { once: true });
+  window.addEventListener('pointerdown', () => Snd.init(), { once: true });
 
   // ======================================================
-  // 4) CANVAS & PHYSICS USING REAL SHOP STATS
+  // 3) CANVAS & PHYSICS
   // ======================================================
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -401,60 +384,43 @@
   const SEG_LEN = 200, DRAW_DIST = 100, TILE_SEGS = 6;
   const targetKmh = st.effectiveSpeed || 150;
   const baseSpeedUnits = targetKmh * 20;
-  const boostSpeedUnits = baseSpeedUnits * 1.45;
+  const boostSpeedUnits = baseSpeedUnits * 1.42;
   const steerPower = 1.65 + (st.ctrl / 100) * 1.25;
-  const jumpPower = 840 + (st.jump / 100) * 320;
-  const windShakeAmt = Math.min(4, (st.windLoss || 0) * 0.08);
+  const jumpPower = 860 + (st.jump / 100) * 300;
+  const windShakeAmt = Math.min(3.5, (st.windLoss || 0) * 0.06);
 
   const G = {
-    z: 0, x: 0, vx: 0, speed: baseSpeedUnits * 0.6,
+    z: 0, x: 0, vx: 0, speed: baseSpeedUnits * 0.65,
     boostT: 0, jumpY: 0, jumpVy: 0, tilt: 0, skyPan: 0,
     t: 0, dist: 0, earnedPlx: 0, combo: 0, comboT: 0,
     in: { l: false, r: false, b: false }
   };
 
   const crystals = [];
-  for (let s = 25; s < 3000; s += 18) {
-    crystals.push({ seg: s, lane: (Math.sin(s * 1.7) * 0.58), got: false });
-  }
+  for (let s = 25; s < 3000; s += 18) crystals.push({ seg: s, lane: Math.sin(s * 1.7) * 0.56, got: false });
   const particles = [];
 
   function curveAt(seg) { return Math.sin(seg * 0.02) * 1.05 + Math.sin(seg * 0.048 + 1.2) * 0.55; }
-  function elevAt(seg)  { return Math.sin(seg * 0.032) * 210 + Math.cos(seg * 0.016) * 140; }
+  function elevAt(seg)  { return Math.sin(seg * 0.032) * 200 + Math.cos(seg * 0.016) * 130; }
 
   function playerScreenX() {
     const hw = Math.min(W * 0.48, H * 0.34);
     return W * 0.5 + G.x * hw * 0.46;
   }
 
-  function doJump() {
-    Snd.init();
-    if (G.jumpY <= 2) {
-      G.jumpVy = jumpPower;
-      Snd.jump();
-    }
-  }
-  function doBoost() {
-    Snd.init();
-    if (G.boostT < 0.25) Snd.boost();
-    G.boostT = 1.6;
-  }
+  function doJump() { Snd.init(); if (G.jumpY <= 2) { G.jumpVy = jumpPower; Snd.jump(); } }
+  function doBoost() { Snd.init(); if (G.boostT < 0.25) Snd.boost(); G.boostT = 1.6; }
 
-  function saveEarnedPlx() {
+  function savePlx() {
     if (G.earnedPlx > 0) {
       profile.plx = (profile.plx || 0) + G.earnedPlx;
       G.earnedPlx = 0;
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(profile)); } catch (_) {}
     }
   }
+  window.goGarage = () => { savePlx(); window.location.href = 'index.html'; };
+  window.addEventListener('pagehide', savePlx);
 
-  window.goGarage = () => {
-    saveEarnedPlx();
-    window.location.href = 'index.html';
-  };
-  window.addEventListener('pagehide', saveEarnedPlx);
-
-  // Controls
   function bindBtn(id, onD, onU) {
     const el = document.getElementById(id);
     el.addEventListener('pointerdown', e => { e.preventDefault(); Snd.init(); onD(); });
@@ -468,11 +434,7 @@
   bindBtn('b-jump',  () => doJump(), () => {});
 
   let lastTX = null, startTY = null;
-  canvas.addEventListener('touchstart', e => {
-    Snd.init();
-    lastTX = e.touches[0].clientX;
-    startTY = e.touches[0].clientY;
-  }, { passive: true });
+  canvas.addEventListener('touchstart', e => { Snd.init(); lastTX = e.touches[0].clientX; startTY = e.touches[0].clientY; }, { passive: true });
   canvas.addEventListener('touchmove', e => {
     if (lastTX === null) return;
     const tx = e.touches[0].clientX, ty = e.touches[0].clientY;
@@ -495,10 +457,9 @@
   });
 
   // ======================================================
-  // 5) GAME LOOP
+  // 4) UPDATE & RENDER (SEAMLESS MIRRORED SKY + BIG SKATER)
   // ======================================================
-  let prev = performance.now();
-  let totalDisplayPlx = 0;
+  let prev = performance.now(), displayPlx = 0;
 
   function update(dt) {
     G.t += dt;
@@ -518,44 +479,35 @@
     G.vx += (targetVx - G.vx) * Math.min(1, dt * 9);
     G.x = Math.max(-0.78, Math.min(0.78, G.x + G.vx * dt));
     G.tilt += (dir * 0.2 - G.tilt) * Math.min(1, dt * 10);
-    G.skyPan -= curve * 24 * dt;
+    G.skyPan -= curve * 22 * dt;
 
     const wasAir = G.jumpY > 0;
     if (G.jumpY > 0 || G.jumpVy > 0) {
       G.jumpY += G.jumpVy * dt;
       G.jumpVy -= 2350 * dt;
-      if (G.jumpY <= 0) {
-        G.jumpY = 0; G.jumpVy = 0;
-        if (wasAir) Snd.land();
-      }
+      if (G.jumpY <= 0) { G.jumpY = 0; G.jumpVy = 0; if (wasAir) Snd.land(); }
     }
 
-    // Collect PLX Crystals
     for (const cr of crystals) {
       if (!cr.got && Math.abs(cr.seg - seg) <= 1 && Math.abs(cr.lane - G.x) < 0.28 && G.jumpY < 90) {
-        cr.got = true;
-        G.earnedPlx += 2;
-        totalDisplayPlx += 2;
-        G.combo++;
-        G.comboT = 2.5;
+        cr.got = true; G.earnedPlx += 2; displayPlx += 2; G.combo++; G.comboT = 2.5;
         Snd.crystal(G.combo);
-        for (let k = 0; k < 9; k++) {
-          particles.push({ x: playerScreenX(), y: H * 0.82, vx: (Math.random() - 0.5) * 190, vy: -Math.random() * 145, life: 0.45, col: '#38e8ff' });
+        for (let k = 0; k < 8; k++) {
+          particles.push({ x: playerScreenX(), y: H * 0.82, vx: (Math.random() - 0.5) * 180, vy: -Math.random() * 140, life: 0.45, col: '#38e8ff' });
         }
       }
     }
 
     for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      const p = particles[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.life <= 0) particles.splice(i, 1);
     }
 
     const kmh = Math.round((G.speed / 20) * (boosting ? 1.05 : 1));
-    Snd.tick(kmh / 320, boosting, G.jumpY > 5);
+    Snd.tick(kmh / 320, boosting);
     document.getElementById('hud-spd').textContent = `${kmh} KM/H`;
     document.getElementById('hud-dist').textContent = `${Math.floor(G.dist)} m`;
-    document.getElementById('hud-plx').textContent = totalDisplayPlx;
+    document.getElementById('hud-plx').textContent = displayPlx;
   }
 
   function render() {
@@ -564,27 +516,40 @@
     const frac = pSegF - baseSeg;
     const camElev = elevAt(pSegF);
     const camSlope = elevAt(pSegF + 1) - camElev;
-    const horizonY = H * 0.43 - Math.max(-30, Math.min(30, camSlope * 0.8));
+    const horizonY = H * 0.43 - Math.max(-28, Math.min(28, camSlope * 0.75));
 
     const sx = windShakeAmt ? (Math.random() - 0.5) * windShakeAmt : 0;
     ctx.save();
     ctx.translate(sx, 0);
 
-    // 1) Sky Horizon
+    // 1) Seamless Mirrored Sky (ZERO vertical seam line!)
     if (A.sky.ok) {
       const im = A.sky.img;
-      const dh = horizonY + 50;
-      const dw = Math.max(W * 1.35, dh * (im.width / im.height));
-      const ox = ((G.skyPan % dw) + dw) % dw;
-      ctx.drawImage(im, -ox, -8, dw, dh);
-      ctx.drawImage(im, dw - ox - 1, -8, dw, dh);
+      const dh = horizonY + 52;
+      const dw = Math.max(W * 1.25, dh * (im.width / im.height));
+      const period = dw * 2;
+      let ox = ((G.skyPan % period) + period) % period;
+      for (let tile = -1; tile <= 2; tile++) {
+        const xStart = tile * dw - ox;
+        if (xStart > W + 10 || xStart + dw < -10) continue;
+        const mirrored = ((tile % 2) + 2) % 2 === 1;
+        if (mirrored) {
+          ctx.save();
+          ctx.translate(xStart + dw, -8);
+          ctx.scale(-1, 1);
+          ctx.drawImage(im, 0, 0, dw + 1, dh);
+          ctx.restore();
+        } else {
+          ctx.drawImage(im, xStart, -8, dw + 1, dh);
+        }
+      }
     } else {
       const sg = ctx.createLinearGradient(0, 0, 0, horizonY);
       sg.addColorStop(0, '#ff9a62'); sg.addColorStop(1, '#ffd9a0');
       ctx.fillStyle = sg; ctx.fillRect(0, 0, W, horizonY + 20);
     }
 
-    // 2) Green Valley Banks + Smooth Sunset Seam Blender
+    // 2) Lush Green Valley Banks + Smooth Sunset Seam Blender
     const bankGrad = ctx.createLinearGradient(0, horizonY, 0, H);
     bankGrad.addColorStop(0, '#6aa888');
     bankGrad.addColorStop(0.28, '#3b7a57');
@@ -625,7 +590,7 @@
       clipY = Math.min(clipY, f.y);
     }
 
-    // 4) Draw Smooth Road + River Crossings + Trees + PLX Crystals + Gate
+    // 4) Draw Smooth Road + Trees + Crystals + Gate
     for (let k = vis.length - 1; k >= 0; k--) {
       const { n, f, botY } = vis[k];
       const segH = botY - f.y;
@@ -639,7 +604,7 @@
 
       const tilePos = ((n.segIdx % TILE_SEGS) + TILE_SEGS) % TILE_SEGS;
       const vBot = 1 - tilePos / TILE_SEGS, vTop = 1 - (tilePos + 1) / TILE_SEGS;
-      const steps = Math.max(1, Math.min(12, Math.ceil(segH / 2.5)));
+      const steps = Math.max(1, Math.min(18, Math.ceil(segH / 1.5)));
 
       for (let s = 0; s < steps; s++) {
         const t0 = s / steps, t1 = (s + 1) / steps, tm = (t0 + t1) * 0.5;
@@ -695,17 +660,17 @@
       }
     }
 
-    // 5) Draw Equipped Board + Engine + Rider + Custom Hat
+    // 5) Draw Large Skating Rider ON Hoverboard + Engine + Fitted Hat
     const px = playerScreenX();
     const baseY = H * 0.87;
     const jumpPx = G.jumpY * 0.36;
     const hoverBob = G.jumpY > 0 ? 0 : Math.sin(G.t * 11) * 4;
-    const sc = Math.min(W, H) / 420;
+    const sc = Math.min(W, H) / 340; // Bigger, closer camera view!
 
     const shS = Math.max(0.35, 1 - G.jumpY / 420);
     ctx.fillStyle = `rgba(6, 15, 28, ${(0.45 * shS).toFixed(2)})`;
     ctx.beginPath();
-    ctx.ellipse(px, baseY + 8, 56 * shS, 14 * shS, 0, 0, Math.PI * 2);
+    ctx.ellipse(px, baseY + 10, 62 * shS, 15 * shS, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.save();
@@ -714,36 +679,42 @@
     ctx.scale(sc, sc);
 
     const flameSize = (G.boostT > 0 || G.in.b) ? 58 : 26;
-    const gl = ctx.createRadialGradient(0, 8, 4, 0, 8, flameSize);
+    const gl = ctx.createRadialGradient(0, 10, 4, 0, 10, flameSize);
     gl.addColorStop(0, 'rgba(56, 232, 255, 0.85)');
     gl.addColorStop(1, 'rgba(56, 232, 255, 0)');
     ctx.fillStyle = gl;
     ctx.beginPath();
-    ctx.arc(0, 8, flameSize, 0, Math.PI * 2);
+    ctx.arc(0, 10, flameSize, 0, Math.PI * 2);
     ctx.fill();
 
-    if (A.board.ok) {
-      ctx.drawImage(A.board.img, -64, -22, 128, 72);
-    } else {
-      ctx.fillStyle = '#38e8ff';
-      ctx.beginPath(); ctx.ellipse(0, 12, 54, 12, 0, 0, Math.PI * 2); ctx.fill();
+    const showSeparateBoard = !meta.builtIn || eq.boards !== 'board_classic';
+    if (showSeparateBoard) {
+      if (A.board.ok) {
+        ctx.drawImage(A.board.img, -70, -24, 140, 74);
+      } else {
+        ctx.fillStyle = '#38e8ff';
+        ctx.beginPath(); ctx.ellipse(0, 10, 56, 12, 0, 0, Math.PI * 2); ctx.fill();
+      }
     }
 
     if (A.eng.ok) {
-      ctx.drawImage(A.eng.img, 24, -14, 46, 46);
+      ctx.drawImage(A.eng.img, 26, -16, 46, 46);
     }
 
-    const rSize = 158;
+    const rSz = 166;
     if (A.rider.ok) {
-      ctx.drawImage(A.rider.img, -rSize / 2, -rSize + 18, rSize, rSize);
+      ctx.drawImage(A.rider.img, -rSz / 2, -rSz + 22, rSz, rSz);
     }
 
     if (A.hat.ok && eq.hats !== 'hat_none') {
-      const headBaseY = -rSize + 18 + rSize * 0.16;
-      const hx = hatT.x;
-      const hy = headBaseY + hatT.y;
-      const hs = 64 * hatT.scale;
-      ctx.drawImage(A.hat.img, hx - hs / 2, hy - hs / 2, hs, hs);
+      const hx = meta.headX + hatT.x;
+      const hy = (-rSz + 22 + 92) + meta.headY + hatT.y;
+      const hs = 68 * hatT.scale;
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate((hatT.rot || 0) * Math.PI / 180);
+      ctx.drawImage(A.hat.img, -hs / 2, -hs / 2, hs, hs);
+      ctx.restore();
     }
     ctx.restore();
 
